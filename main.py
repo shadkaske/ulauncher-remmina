@@ -3,14 +3,14 @@ import json
 import logging
 import shlex
 import shutil
+import subprocess
 
 from ulauncher.api.client.Extension import Extension
 from ulauncher.api.client.EventListener import EventListener
 from ulauncher.api.shared.event import KeywordQueryEvent, ItemEnterEvent
 from ulauncher.api.shared.item.ExtensionResultItem import ExtensionResultItem
-from ulauncher.api.shared.item.SmallResultItem import SmallResultItem
 from ulauncher.api.shared.action.RenderResultListAction import RenderResultListAction
-from ulauncher.api.shared.action.RunScriptAction import RunScriptAction
+from ulauncher.api.shared.action.HideWindowAction import HideWindowAction
 from ulauncher.api.shared.action.ExtensionCustomAction import ExtensionCustomAction
 
 logging.basicConfig()
@@ -136,12 +136,13 @@ class ItemEnterEventListener(EventListener):
         # Update usage JSON
         with open(usage_db, "w") as db:
             db.write(json.dumps(usage_cache, indent=2))
-        return RunScriptAction(
-            "#!/usr/bin/env bash\n{} -c {}\n".format(
-                remmina_bin, shlex.quote(on_enter)
-            ),
-            None,
-        ).run()
+        subprocess.Popen(
+            [remmina_bin, "-c", on_enter],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return HideWindowAction()
 
 
 def create_item(name, icon, keyword, description, on_enter):
@@ -156,7 +157,7 @@ def create_item(name, icon, keyword, description, on_enter):
 
 def sort_by_usage(i):
     global usage_cache
-    base = os.path.basename(i._keyword)
+    base = os.path.basename(getattr(i, "keyword", None) or getattr(i, "_keyword", ""))
     j = os.path.splitext(base)[0]
     # Return score according to usage
     if j in usage_cache:
